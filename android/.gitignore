@@ -11,4 +11,6 @@ captures/
 *.so
 *.keystore
 !debug.keystore
+*.p12
+password.txt
 .DS_Store
