@@ -204,6 +204,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          fetch-depth: 1
+
       - name: Download server binary
         uses: actions/download-artifact@v4
         with:
@@ -220,11 +226,15 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           SIGNING_PRESENT: ${{ needs.signing-secrets.outputs.present }}
           SIGNING_MISSING: ${{ needs.signing-secrets.outputs.missing }}
         run: |
           set -euo pipefail
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          fi
           case "${TAG}" in
             v*) ;;
             *)
