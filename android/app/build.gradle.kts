@@ -7,6 +7,30 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Release signing comes only from the environment. CI decodes KEYSTORE_BASE64
+// into KEYSTORE_FILE and passes KEY_ALIAS, KEYSTORE_PASSWORD, and KEY_PASSWORD.
+// A local build with none of these set stays unsigned. A partial set fails closed.
+val releaseKeystorePath = System.getenv("KEYSTORE_FILE").orEmpty()
+val releaseKeyAlias = System.getenv("KEY_ALIAS").orEmpty()
+val releaseStorePassword = System.getenv("KEYSTORE_PASSWORD").orEmpty()
+val releaseKeyPassword = System.getenv("KEY_PASSWORD").orEmpty()
+val releaseSigningValues = listOf(
+    "KEYSTORE_FILE" to releaseKeystorePath,
+    "KEY_ALIAS" to releaseKeyAlias,
+    "KEYSTORE_PASSWORD" to releaseStorePassword,
+    "KEY_PASSWORD" to releaseKeyPassword,
+)
+val missingReleaseSigning = releaseSigningValues.filter { it.second.isEmpty() }.map { it.first }
+if (missingReleaseSigning.isNotEmpty() && missingReleaseSigning.size < releaseSigningValues.size) {
+    throw GradleException(
+        "Release signing needs KEYSTORE_FILE, KEY_ALIAS, KEYSTORE_PASSWORD, and KEY_PASSWORD.",
+    )
+}
+val releaseSigningEnabled = missingReleaseSigning.isEmpty()
+if (releaseSigningEnabled && !file(releaseKeystorePath).isFile) {
+    throw GradleException("KEYSTORE_FILE is not a readable PKCS#12 keystore.")
+}
+
 android {
     namespace = "blog.writer"
     compileSdk = 36
@@ -19,9 +43,24 @@ android {
         versionName = "0.2.0"
     }
 
+    if (releaseSigningEnabled) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storeType = "PKCS12"
+                keyAlias = releaseKeyAlias
+                storePassword = releaseStorePassword
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseSigningEnabled) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

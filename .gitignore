@@ -13,3 +13,5 @@ decisions.tsv
 *.log
 .DS_Store
 Thumbs.db
+*.p12
+password.txt
